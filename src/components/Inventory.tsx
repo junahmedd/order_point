@@ -14,12 +14,8 @@ import {
   Sparkles, 
   Lock, 
   Check, 
-  ArrowRight, 
-  History, 
-  ArrowDownRight, 
-  ArrowUpRight 
+  ArrowRight 
 } from 'lucide-react';
-import { formatISTDateTime } from '../lib/dateUtils';
 import { InventoryItem, StockTransaction } from '../types';
 
 interface InventoryProps {
@@ -49,7 +45,6 @@ export default function Inventory({
   onUpgradeToPro,
   onNavigateToTab
 }: InventoryProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'stock' | 'history'>('stock');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   
   // Quick Stock Adjustment Modal state
@@ -273,55 +268,24 @@ export default function Inventory({
       }
     >
 
-      {/* Navigation Sub-Tabs & Live Stock Health Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 select-none">
-        <div className="bg-gray-100 p-1 rounded-xl flex items-center gap-1 self-start">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('stock')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border-none ${
-              activeSubTab === 'stock'
-                ? 'bg-white text-gray-950 shadow-xs font-black'
-                : 'text-gray-500 hover:text-gray-800 bg-transparent'
-            }`}
-          >
-            Current Stock ({inventoryItems.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('history')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border-none flex items-center gap-1.5 ${
-              activeSubTab === 'history'
-                ? 'bg-white text-gray-950 shadow-xs font-black'
-                : 'text-gray-500 hover:text-gray-800 bg-transparent'
-            }`}
-          >
-            <History size={13} />
-            <span>Movement History ({stockTransactions.length})</span>
-          </button>
-        </div>
-
-        {/* Live inventory health pills */}
-        <div className="flex items-center gap-2 text-[10px] font-bold">
-          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
-            In Stock: {inventoryItems.filter(i => i.quantity > i.lowLimit).length}
+      {/* Live Inventory Health Status Pills */}
+      <div className="flex items-center gap-2 text-[10px] font-bold mb-4 select-none">
+        <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
+          In Stock: {inventoryItems.filter(i => i.quantity > i.lowLimit).length}
+        </span>
+        {inventoryItems.some(i => i.quantity > 0 && i.quantity <= i.lowLimit) && (
+          <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full animate-pulse">
+            Low: {inventoryItems.filter(i => i.quantity > i.lowLimit === false && i.quantity > 0).length}
           </span>
-          {inventoryItems.some(i => i.quantity > 0 && i.quantity <= i.lowLimit) && (
-            <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full animate-pulse">
-              Low: {inventoryItems.filter(i => i.quantity > 0 && i.quantity <= i.lowLimit).length}
-            </span>
-          )}
-          {inventoryItems.some(i => i.quantity === 0) && (
-            <span className="bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-full">
-              Out of Stock: {inventoryItems.filter(i => i.quantity === 0).length}
-            </span>
-          )}
-        </div>
+        )}
+        {inventoryItems.some(i => i.quantity === 0) && (
+          <span className="bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-full">
+            Out of Stock: {inventoryItems.filter(i => i.quantity === 0).length}
+          </span>
+        )}
       </div>
 
-      {activeSubTab === 'stock' ? (
-        <>
-          {/* MOBILE CARDS VIEW (Clean, touch-friendly, no ugly wrapped tables) */}
+      {/* MOBILE CARDS VIEW (Clean, touch-friendly, no ugly wrapped tables) */}
           <div className="block md:hidden space-y-3">
             {inventoryItems.length === 0 ? (
               <div className="bg-white border border-gray-100 rounded-2xl p-8 text-center shadow-2xs space-y-3">
@@ -505,80 +469,6 @@ export default function Inventory({
               </table>
             </div>
           </div>
-        </>
-      ) : (
-        /* LIVE STOCK MOVEMENT HISTORY LEDGER */
-        <div className="bg-white border border-gray-150 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xs space-y-4 animate-fade-in font-sans">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-            <div>
-              <h3 className="text-sm font-black text-gray-900 uppercase tracking-tight">Stock Movement Audit Trail</h3>
-              <p className="text-xs text-gray-400">Real-time ledger of orders, restocks, and kitchen adjustments.</p>
-            </div>
-            <span className="text-[11px] font-mono font-bold text-gray-400">
-              {stockTransactions.length} Transactions
-            </span>
-          </div>
-
-          {stockTransactions.length === 0 ? (
-            <div className="py-16 text-center text-gray-400 space-y-2 select-none">
-              <History size={32} className="mx-auto text-gray-300 stroke-[1.5]" />
-              <p className="text-sm font-bold text-gray-800">No Stock Movements Logged</p>
-              <p className="text-xs text-gray-400 max-w-xs mx-auto">
-                Transactions automatically appear here whenever food orders are placed, stock is added, or wastage is recorded.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[600px]">
-                <thead>
-                  <tr className="border-b border-gray-100 text-[10px] font-bold text-gray-400 uppercase tracking-wider pb-2">
-                    <th className="py-2.5 px-3">Date & Time (IST)</th>
-                    <th className="py-2.5 px-3">Item</th>
-                    <th className="py-2.5 px-3 text-center">Movement</th>
-                    <th className="py-2.5 px-3 text-center">Quantity</th>
-                    <th className="py-2.5 px-3 text-center">Stock Level</th>
-                    <th className="py-2.5 px-3">Reason / Reference</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 font-sans">
-                  {stockTransactions.map(tx => {
-                    const isIncoming = tx.type === 'IN';
-                    return (
-                      <tr key={tx.id} className="hover:bg-gray-50/60 transition-colors">
-                        <td className="py-3 px-3 text-gray-600 font-medium whitespace-nowrap">
-                          {formatISTDateTime(tx.timestamp)}
-                        </td>
-                        <td className="py-3 px-3 font-bold text-gray-950">
-                          {tx.itemName}
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                            isIncoming
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}>
-                            {isIncoming ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-                            {isIncoming ? 'Restock / IN' : 'Usage / OUT'}
-                          </span>
-                        </td>
-                        <td className={`py-3 px-3 text-center font-black font-mono ${isIncoming ? 'text-emerald-600' : 'text-rose-600'}`}>
-                          {isIncoming ? '+' : '-'}{tx.quantity}
-                        </td>
-                        <td className="py-3 px-3 text-center font-mono text-gray-500 font-medium whitespace-nowrap">
-                          {tx.prevQuantity} → <strong className="text-gray-900">{tx.newQuantity}</strong>
-                        </td>
-                        <td className="py-3 px-3 text-gray-700 font-medium max-w-[220px] truncate" title={tx.reason}>
-                          {tx.reason || 'General inventory adjustment'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* QUICK STOCK ADJUSTMENT MODAL */}
       {adjustingItem && (
