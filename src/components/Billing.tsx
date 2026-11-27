@@ -114,7 +114,9 @@ export default function Billing({
   // Synchronize customer phone when active order is selected
   useEffect(() => {
     if (activeOrderObj) {
-      setCustomerPhone(activeOrderObj.customerPhone || '');
+      const raw = activeOrderObj.customerPhone || '';
+      const clean = raw.replace(/\D/g, '').slice(-10);
+      setCustomerPhone(clean);
       if (activeOrderObj.isPaid && activeOrderObj.paymentMethod) {
         const m = activeOrderObj.paymentMethod.toLowerCase();
         if (m === 'cash') setSelectedMethod('cash');
@@ -235,25 +237,45 @@ export default function Billing({
     window.print();
   };
 
-  // CONFIRM BILLING ACTION
+  // CONFIRM BILLING ACTION: 1 tap confirms billing & launches WhatsApp
   const handleConfirmBilling = async () => {
-    if (!activeOrderObj) return;
+    if (!activeOrderObj || isProcessing) return;
     setIsProcessing(true);
 
-    try {
-      const restId = localStorage.getItem('orderpoint_user_id') || auth.currentUser?.uid || 'default_restaurant';
-      const cleanPhone = customerPhone.replace(/\D/g, '');
-      const assignedInvoiceNo = activeInvoiceNo;
+    const restId = localStorage.getItem('orderpoint_user_id') || auth.currentUser?.uid || 'default_restaurant';
+    const rawPhone = customerPhone.trim() || activeOrderObj.customerPhone || '';
+    const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
+    const assignedInvoiceNo = activeInvoiceNo;
 
-      // 1. Mark Order as Paid and Completed in Firestore (Automatically releases table!)
-      await onMarkOrderPaid(activeOrderObj.id, selectedMethod, {
+    // 1. Synchronously construct WhatsApp message with invoice link
+    const publicInvoiceLink = `${window.location.origin}/?invoice=${assignedInvoiceNo}&store=${restId}`;
+    const whatsappMessage = buildRestaurantBillingMessage({
+      customerName: activeOrderObj.customerName || (activeOrderObj.type === 'Takeaway' ? 'Guest' : undefined),
+      restaurantName: settings?.restaurantInfo?.name || 'OrderPoint Pro',
+      totalAmount: totalAmountVal,
+      invoiceNumber: assignedInvoiceNo,
+      invoicePdfLink: publicInvoiceLink
+    });
+
+    // 2. DISPATCH WHATSAPP SYNCHRONOUSLY IN DIRECT USER CLICK EVENT!
+    // Calling this synchronously before any asynchronous `await` guarantees that:
+    // - On Desktop/Laptop: WhatsApp Web opens in a new tab without being blocked by browser popup blocker.
+    // - On Mobile: WhatsApp app (via universal link) launches directly without unloading OrderPoint Pro.
+    dispatchWhatsAppMessage({
+      phone: cleanPhone,
+      message: whatsappMessage
+    });
+
+    try {
+      // 3. Mark Order as Paid and Completed in Firestore (Automatically releases table and updates KPIs!)
+      const markPaidPromise = onMarkOrderPaid(activeOrderObj.id, selectedMethod, {
         discount: 0,
         invoiceNo: assignedInvoiceNo,
         customerPhone: cleanPhone || activeOrderObj.customerPhone || '',
         customerName: activeOrderObj.type === 'Takeaway' ? 'Takeaway' : 'Dine In'
       });
 
-      // 2. Generate Branded PDF Invoice Data URI using jsPDF
+      // 4. Generate Branded PDF Invoice Data URI using jsPDF
       let generatedPdfDataUri = '';
       try {
         const doc = new jsPDF({ unit: 'mm', format: [80, 200] });
@@ -294,61 +316,43 @@ export default function Billing({
         console.warn('PDF generation error in confirm payment:', pdfGenErr);
       }
 
-      // 3. Persist Dedicated Sequential Invoice Record in Firestore
-      try {
-        const invoicePayload = {
-          invoiceNumber: assignedInvoiceNo,
-          invoiceNo: assignedInvoiceNo,
-          orderNumber: formatOrderNumberDisplay(activeOrderObj.orderNumber),
-          orderId: activeOrderObj.id,
-          tableNo: activeOrderObj.tableNo || '',
-          reservationType: activeOrderObj.type === 'Takeaway' ? 'Takeaway' : 'Dine In',
-          type: activeOrderObj.type,
-          customerPhone: cleanPhone,
-          customerName: activeOrderObj.type === 'Takeaway' ? 'Takeaway' : 'Dine In',
-          items: calculatedItems,
-          subtotal,
-          taxes: taxAmount,
-          taxAmount,
-          total: totalAmountVal,
-          totalAmount: totalAmountVal,
-          paymentMethod: selectedMethod.toUpperCase(),
-          paymentStatus: 'Paid',
-          isPaid: true,
-          pdfDataUri: generatedPdfDataUri || null,
-          timestamp: activeOrderObj.timestamp || Date.now(),
-          paymentAt: Date.now()
-        };
-
-        const invoiceDocRef = doc(db, `restaurants/${restId}/invoices/${assignedInvoiceNo}`);
-        await setDoc(invoiceDocRef, invoicePayload, { merge: true });
-
-        const invoiceRecordRef = doc(db, `restaurants/${restId}/invoiceRecords/${assignedInvoiceNo}`);
-        await setDoc(invoiceRecordRef, invoicePayload, { merge: true });
-      } catch (invSaveErr) {
-        console.warn('Could not write invoice subcollections:', invSaveErr);
-      }
-
-      // 4. Automatically Open WhatsApp with Customer's Mobile Number and PDF link
-      const publicInvoiceLink = `${window.location.origin}/?invoice=${assignedInvoiceNo}&store=${restId}`;
-      const whatsappMessage = buildRestaurantBillingMessage({
-        customerName: activeOrderObj.customerName || (activeOrderObj.type === 'Takeaway' ? 'Guest' : undefined),
-        restaurantName: settings?.restaurantInfo?.name || 'OrderPoint Pro',
-        totalAmount: totalAmountVal,
+      // 5. Persist Dedicated Sequential Invoice Record in Firestore
+      const invoicePayload = {
         invoiceNumber: assignedInvoiceNo,
-        invoicePdfLink: publicInvoiceLink
-      });
+        invoiceNo: assignedInvoiceNo,
+        orderNumber: formatOrderNumberDisplay(activeOrderObj.orderNumber),
+        orderId: activeOrderObj.id,
+        tableNo: activeOrderObj.tableNo || '',
+        reservationType: activeOrderObj.type === 'Takeaway' ? 'Takeaway' : 'Dine In',
+        type: activeOrderObj.type,
+        customerPhone: cleanPhone,
+        customerName: activeOrderObj.type === 'Takeaway' ? 'Takeaway' : 'Dine In',
+        items: calculatedItems,
+        subtotal,
+        taxes: taxAmount,
+        taxAmount,
+        total: totalAmountVal,
+        totalAmount: totalAmountVal,
+        paymentMethod: selectedMethod.toUpperCase(),
+        paymentStatus: 'Paid',
+        isPaid: true,
+        pdfDataUri: generatedPdfDataUri || null,
+        timestamp: activeOrderObj.timestamp || Date.now(),
+        paymentAt: Date.now()
+      };
 
-      if (cleanPhone.length >= 10) {
-        dispatchWhatsAppMessage({
-          phone: cleanPhone,
-          message: whatsappMessage
-        });
-      }
+      const invoiceDocRef = doc(db, `restaurants/${restId}/invoices/${assignedInvoiceNo}`);
+      const invoiceRecordRef = doc(db, `restaurants/${restId}/invoiceRecords/${assignedInvoiceNo}`);
+
+      await Promise.all([
+        markPaidPromise,
+        setDoc(invoiceDocRef, invoicePayload, { merge: true }),
+        setDoc(invoiceRecordRef, invoicePayload, { merge: true })
+      ]);
 
       onShowToast(`Invoice ${assignedInvoiceNo} confirmed`);
 
-      // 5. Do not display completed invoice again on billing page - return to pending list
+      // 6. Return cleanly to the table list without displaying invoice modal again
       setSelectedOrderId('');
       setViewInvoiceModal(false);
     } catch (err: any) {
