@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import PageLayout from './PageLayout';
 import { useSettings } from '../hooks/useSettings';
-import { Store, LayoutDashboard, MonitorDot, Trash2, Plus, CheckCircle, Save, Receipt, Phone, Mail, MapPin, Hash, IndianRupee } from 'lucide-react';
+import { Store, LayoutDashboard, MonitorDot, Trash2, Plus, CheckCircle, Save, Receipt, Phone, Mail, MapPin, Hash } from 'lucide-react';
 import { TableConfig, Order, MenuItem } from '../types';
 import { motion } from 'motion/react';
 
@@ -83,15 +83,6 @@ export default function SettingsView({
       activeTab="Settings"
       onTabChange={onNavigateToTab}
       pillVariant="green"
-      actions={
-        <button
-          onClick={() => onNavigateToTab?.('Dashboard')}
-          className="h-8.5 px-3.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs uppercase tracking-wider rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer border border-gray-200"
-        >
-          <LayoutDashboard size={13} className="stroke-[2.5]" />
-          <span>Dashboard</span>
-        </button>
-      }
     >
       <div className="w-full max-w-4xl mx-auto space-y-4 pb-12">
         
@@ -222,27 +213,12 @@ export default function SettingsView({
                     className="w-full h-9.5 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-black focus:bg-white transition-all"
                   />
                 </div>
-
-                {/* UPI Payment ID */}
-                <div className="space-y-1">
-                  <label className="text-[10.5px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
-                    <IndianRupee size={12} className="text-gray-400" />
-                    <span>Google Pay / UPI ID</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={data.payment?.upiId || ''}
-                    onChange={(e) => updateData('payment', 'upiId', e.target.value)}
-                    placeholder="e.g. restaurant@okaxis"
-                    className="w-full h-9.5 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 focus:outline-none focus:border-black focus:bg-white transition-all"
-                  />
-                </div>
               </div>
 
               <div className="pt-3 border-t border-gray-100 flex justify-end">
                 <button
                   disabled={!!savingSection}
-                  onClick={() => handleSaveMultiple(['restaurantInfo', 'payment'], 'Restaurant profile & UPI details')}
+                  onClick={() => handleSave('restaurantInfo', 'Restaurant profile')}
                   className="h-10 px-5 bg-[#091E42] hover:bg-[#071735] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm transition-all flex items-center gap-1.5 border-none cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                 >
                   <Save size={13} />
