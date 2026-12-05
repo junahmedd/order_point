@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Toaster } from 'react-hot-toast';
 import { AlertTriangle, LayoutDashboard, ShoppingCart, ChefHat, Receipt, Layers } from 'lucide-react';
 import Sidebar, { SidebarTab } from './components/Sidebar';
@@ -41,7 +42,30 @@ import {
 export default function App() {
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<SidebarTab>('Dashboard');
+  const [activeTab, setActiveTabState] = useState<SidebarTab>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('tab');
+      const valid: SidebarTab[] = ['Dashboard', 'Orders', 'Kitchen', 'Billing', 'Menu', 'Inventory', 'Staff', 'Customers', 'Reports', 'Feedback', 'ScanGo', 'Settings', 'SuperAdmin'];
+      if (p && valid.includes(p as SidebarTab)) return p as SidebarTab;
+    } catch {}
+    return 'Dashboard';
+  });
+  const tabHistoryRef = useRef<SidebarTab[]>(['Dashboard']);
+  const lastBackPressRef = useRef<number>(0);
+
+  const setActiveTab = useCallback((nextTab: SidebarTab) => {
+    setActiveTabState((prev) => {
+      if (prev === nextTab) return prev;
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try { navigator.vibrate(10); } catch {}
+      }
+      tabHistoryRef.current = [...tabHistoryRef.current.slice(-15), nextTab];
+      try {
+        window.history.pushState({ orderpointTab: nextTab }, '');
+      } catch {}
+      return nextTab;
+    });
+  }, []);
   const [settingsSection, setSettingsSection] = useState<'profile' | 'tables' | 'system'>('profile');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -226,6 +250,51 @@ export default function App() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     };
   }, []);
+
+  // Android Hardware Back Button & Gesture Navigation Support
+  useEffect(() => {
+    try {
+      if (!window.history.state?.orderpointRoot) {
+        window.history.replaceState({ orderpointRoot: true, orderpointTab: activeTab }, '');
+        window.history.pushState({ orderpointTab: activeTab }, '');
+      }
+    } catch {}
+
+    const handlePopState = () => {
+      if (isSidebarOpen) {
+        setIsSidebarOpen(false);
+        try { window.history.pushState({ orderpointTab: activeTab }, ''); } catch {}
+        return;
+      }
+
+      const backEvent = new CustomEvent('orderpoint:android-back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        try { window.history.pushState({ orderpointTab: activeTab }, ''); } catch {}
+        return;
+      }
+
+      if (tabHistoryRef.current.length > 1) {
+        tabHistoryRef.current.pop();
+        const prevTab = tabHistoryRef.current[tabHistoryRef.current.length - 1] || 'Dashboard';
+        setActiveTabState(prevTab);
+        try { window.history.pushState({ orderpointTab: prevTab }, ''); } catch {}
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        // Allow native exit on double back press
+        return;
+      }
+      lastBackPressRef.current = now;
+      toast('Press back again to exit', { icon: '📱', duration: 1800 });
+      try { window.history.pushState({ orderpointTab: activeTab }, ''); } catch {}
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isSidebarOpen, activeTab]);
 
   const handleInstallPwa = async () => {
     if (!deferredPrompt) return;
@@ -1284,7 +1353,7 @@ export default function App() {
         }}
       />
 
-      <main className="flex-1 min-w-0 relative h-screen overflow-hidden flex flex-col bg-[#f9fafb]">
+      <main className="flex-1 min-w-0 relative h-[100dvh] overflow-hidden flex flex-col bg-[#f9fafb]">
         {/* Offline Banner Indicator */}
         {!isOnline && (
           <div className="bg-amber-600 text-white px-4 py-2.5 flex items-center justify-center gap-2 shadow-md shrink-0 border-b border-amber-700 font-sans z-30 animate-pulse text-xs font-bold">
@@ -1366,72 +1435,120 @@ export default function App() {
           </div>
         )}
 
-        {/* Mobile Header (Deep Dark Blue Theme with Sapphire Accents & iOS/Android Notch Support) */}
-        <div className="lg:hidden flex items-center justify-between bg-[#030B1C] border-b border-blue-950/70 px-4 py-2.5 sticky top-0 z-30 shadow-md shrink-0 pt-[max(0.75rem,env(safe-area-inset-top,0px))]">
+        {/* Mobile Header (Native Android App Bar with Safe-Area & Live Status) */}
+        <header className="lg:hidden flex items-center justify-between bg-[#030B1C] border-b border-blue-950/70 px-3 py-2 sticky top-0 z-30 shadow-md shrink-0 pt-[max(0.65rem,env(safe-area-inset-top,0px))]">
           <button 
-            onClick={() => setIsSidebarOpen(true)} 
-            className="p-2 -ml-1 rounded-xl text-blue-200 hover:text-white hover:bg-blue-900/30 active:scale-95 flex items-center justify-center focus:outline-none bg-transparent border-none cursor-pointer transition-all"
+            onClick={() => {
+              if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                try { navigator.vibrate(8); } catch {}
+              }
+              setIsSidebarOpen(true);
+            }} 
+            className="w-11 h-11 rounded-xl text-blue-200 hover:text-white hover:bg-blue-900/30 active:scale-90 flex items-center justify-center focus:outline-none bg-transparent border-none cursor-pointer transition-all"
             aria-label="Open Navigation Menu"
           >
-            {/* SVG Menu Icon */}
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-300">
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div className="flex flex-col items-center">
-            <div className="font-black text-[14px] tracking-tight text-white leading-none mb-1 mt-0.5">ORDERPOINT PRO</div>
+          <div className="flex flex-col items-center min-w-0 px-2">
+            <div className="font-black text-[14px] tracking-tight text-white leading-none mb-1 mt-0.5 truncate max-w-[190px]">
+              {!settingsLoading && settingsData?.restaurantInfo?.name ? settingsData.restaurantInfo.name : 'ORDERPOINT PRO'}
+            </div>
             <div className="flex items-center gap-1.5">
-              
-              <span className="text-[10px] font-bold text-blue-300 uppercase tracking-wider leading-none truncate max-w-[150px]">{!settingsLoading && settingsData?.restaurantInfo?.name ? settingsData.restaurantInfo.name : ''}</span>
+              <span className="text-[9.5px] font-bold text-blue-300/90 uppercase tracking-widest leading-none">
+                {activeTab === 'Orders' ? 'POS Orders' : activeTab}
+              </span>
             </div>
           </div>
-          <div className="w-8 flex justify-end">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-sm shadow-blue-400/50 animate-pulse" title="System Live" />
+          <div className="w-11 h-11 flex items-center justify-end pr-1">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border ${
+                isOnline
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+              }`}
+              title={isOnline ? 'Real-time sync active' : 'Offline mode'}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span>{isOnline ? 'LIVE' : 'OFF'}</span>
+            </span>
           </div>
+        </header>
+
+        <div className={`w-full relative flex-1 h-full min-w-0 flex flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:pb-0 ${activeTab === 'Settings' ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'}`}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className="w-full flex-1 flex flex-col min-h-0"
+            >
+              {renderContent()}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
-        <div className={`w-full relative flex-1 h-full min-w-0 flex flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0 ${activeTab === 'Settings' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          {renderContent()}
-        </div>
+        {/* Mobile Bottom Navigation Bar (Role-Aware, Live Badges, Safe-Area Inset) */}
+        {(() => {
+          const r = (userRole || 'RestaurantOwner').toLowerCase();
+          const allMobileTabs = [
+            { id: 'Dashboard', label: 'Home', icon: LayoutDashboard, badge: 0, roles: ['restaurantowner', 'admin', 'super_admin', 'manager'] },
+            { id: 'Orders', label: 'Order', icon: ShoppingCart, badge: 0, roles: ['restaurantowner', 'admin', 'super_admin', 'manager', 'waiter', 'cashier'] },
+            { id: 'Kitchen', label: 'Kitchen', icon: ChefHat, badge: orders.filter(o => o.status !== 'Completed' && o.status !== 'Delivered' && o.status !== 'Cancelled' && !o.isPaid).length, roles: ['restaurantowner', 'admin', 'super_admin', 'manager', 'waiter', 'kitchen', 'chef'] },
+            { id: 'Billing', label: 'Billing', icon: Receipt, badge: orders.filter(o => !o.isPaid && o.status !== 'Cancelled' && (o.status === 'Ready' || o.status === 'Completed' || o.billingStatus === 'Ready for Billing' || o.kitchenStatus === 'Prepared' || o.kitchenStatus === 'Served')).length, roles: ['restaurantowner', 'admin', 'super_admin', 'manager', 'cashier'] },
+            { id: 'more', label: 'More', icon: Layers, badge: 0, roles: ['restaurantowner', 'admin', 'super_admin', 'manager', 'waiter', 'cashier', 'kitchen', 'chef'] }
+          ];
+          const visibleTabs = allMobileTabs.filter(t => !userRole || t.roles.includes(r));
 
-        {/* Mobile Bottom Navigation Bar (Deep Dark Blue Theme with Safe-Area Inset) */}
-        <div className="lg:hidden fixed bottom-0 inset-x-0 bg-[#030B1C]/95 backdrop-blur-md border-t border-blue-950/80 z-30 shadow-[0_-4px_25px_rgba(2,11,29,0.8)] select-none pb-[env(safe-area-inset-bottom,0px)]">
-          <div className="h-16 flex items-center justify-around px-1">
-            {[
-              { id: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard },
-              { id: 'Orders', label: 'Order', icon: ShoppingCart },
-              { id: 'Kitchen', label: 'Kitchen', icon: ChefHat },
-              { id: 'Billing', label: 'Billing', icon: Receipt },
-              { id: 'more', label: 'More', icon: Layers }
-            ].map(tab => {
-              const Icon = tab.icon;
-              const isActive = tab.id === 'more' ? isSidebarOpen : activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    if (tab.id === 'more') {
-                      setIsSidebarOpen(true);
-                    } else {
-                      setActiveTab(tab.id as SidebarTab);
-                      setIsSidebarOpen(false);
-                    }
-                  }}
-                  className={`flex flex-col items-center justify-center gap-1 flex-1 h-full bg-transparent border-none cursor-pointer transition-all active:scale-95 touch-manipulation ${
-                    isActive ? 'text-blue-400 font-extrabold' : 'text-slate-400 hover:text-blue-200'
-                  }`}
-                >
-                  <div className={`p-1 rounded-xl transition-all ${isActive ? 'bg-blue-600/20 text-blue-400 ring-1 ring-blue-500/30' : ''}`}>
-                    <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                  </div>
-                  <span className="text-[9px] font-black uppercase tracking-wider leading-none">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          return (
+            <nav
+              aria-label="Primary mobile navigation"
+              className="lg:hidden fixed bottom-0 inset-x-0 bg-[#030B1C]/95 backdrop-blur-md border-t border-blue-950/80 z-30 shadow-[0_-4px_25px_rgba(2,11,29,0.8)] select-none pb-[env(safe-area-inset-bottom,0px)]"
+            >
+              <div className="h-16 flex items-center justify-around px-1">
+                {visibleTabs.map(tab => {
+                  const Icon = tab.icon;
+                  const isActive = tab.id === 'more' ? isSidebarOpen : activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                          try { navigator.vibrate(10); } catch {}
+                        }
+                        if (tab.id === 'more') {
+                          setIsSidebarOpen(true);
+                        } else {
+                          setActiveTab(tab.id as SidebarTab);
+                          setIsSidebarOpen(false);
+                        }
+                      }}
+                      className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-full min-w-[48px] bg-transparent border-none cursor-pointer transition-all active:scale-95 touch-manipulation ${
+                        isActive ? 'text-blue-400 font-extrabold' : 'text-slate-400 hover:text-blue-200'
+                      }`}
+                    >
+                      <div className={`relative px-3 py-1 rounded-full transition-all ${isActive ? 'bg-blue-600/25 text-blue-400 ring-1 ring-blue-500/35' : ''}`}>
+                        <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+                        {tab.badge > 0 && (
+                          <span className="absolute -top-1 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm border border-[#030B1C]">
+                            {tab.badge > 99 ? '99+' : tab.badge}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider leading-none">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          );
+        })()}
       </main>
     </div>
   );

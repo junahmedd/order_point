@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orderpoint-pro-cache-v39';
+const CACHE_NAME = 'orderpoint-pro-cache-v40';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -7,7 +7,11 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS_TO_CACHE).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {

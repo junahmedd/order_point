@@ -88,8 +88,56 @@ export default function Customers({ customers, onAddCustomer, onDeleteCustomer, 
         </div>
       </div>
 
-      {/* Main Customers table */}
-      <div className="bg-white border-none rounded-[28px] overflow-hidden shadow-[0_8px_25px_rgba(0,0,0,0.05)] overflow-x-auto">
+      {/* Mobile Card List View (Zero Horizontal Scrolling) */}
+      <div className="md:hidden space-y-3">
+        {filteredCustomers.map(cust => {
+          const b = getDinerStatus(cust.visits);
+          return (
+            <div key={cust.id} className="bg-white rounded-2xl p-4 shadow-2xs border border-gray-100 space-y-3 font-sans">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center font-bold text-sm text-gray-900 border border-gray-200 shrink-0">
+                    {cust.name[0]}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-gray-950 truncate">{cust.name}</p>
+                    <p className="text-xs font-mono text-gray-500">{cust.phone}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={async () => {
+                    if (confirm(`Are you sure you want to delete customer ${cust.name}?`)) {
+                      onDeleteCustomer(cust.id);
+                      onShowToast(`Deleted customer ${cust.name}.`);
+                    }
+                  }}
+                  className="w-10 h-10 text-red-500 hover:bg-red-50 rounded-xl flex items-center justify-center shrink-0 border-none bg-transparent cursor-pointer"
+                  title="Delete Customer"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center">
+                <div>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Visits</span>
+                  <span className="text-xs font-extrabold text-gray-900">{cust.visits}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Spend</span>
+                  <span className="text-xs font-extrabold text-gray-900">₹{cust.totalSpend}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Status</span>
+                  <span className="text-[10px] font-extrabold text-emerald-700">{b.label}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Main Customers table (Desktop) */}
+      <div className="hidden md:block bg-white border-none rounded-[28px] overflow-hidden shadow-[0_8px_25px_rgba(0,0,0,0.05)] overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-[#ECECEC] bg-[#F8F8F8] text-[11px] font-extrabold text-[#8B8B8B] uppercase tracking-[2px]">

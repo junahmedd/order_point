@@ -89,6 +89,19 @@ export default function Billing({
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [viewInvoiceModal, setViewInvoiceModal] = useState<boolean>(false);
 
+  // Intercept Android hardware back button when viewing an active bill
+  useEffect(() => {
+    const onBack = (e: Event) => {
+      if (selectedOrderId) {
+        e.preventDefault();
+        setSelectedOrderId('');
+        setViewInvoiceModal(false);
+      }
+    };
+    window.addEventListener('orderpoint:android-back', onBack);
+    return () => window.removeEventListener('orderpoint:android-back', onBack);
+  }, [selectedOrderId]);
+
   // Orders that are ready for billing:
   // Kitchen clicks Complete -> status becomes 'Ready' / 'Completed' / 'Ready for Billing'
   // Or takeaway orders that are ready for cashier billing

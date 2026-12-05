@@ -181,7 +181,8 @@ export default function Sidebar({
             {/* Close button for Mobile */}
             <button
               onClick={onCloseMobile}
-              className="lg:hidden text-slate-400 hover:text-white focus:outline-none p-1"
+              aria-label="Close Navigation Menu"
+              className="lg:hidden w-11 h-11 -mr-2 rounded-xl text-slate-400 hover:text-white hover:bg-blue-900/30 active:scale-90 focus:outline-none flex items-center justify-center transition-all"
             >
               <X size={20} />
             </button>
@@ -203,7 +204,7 @@ export default function Sidebar({
                   onClick={() => {
                     handleTabClick(item.id);
                   }}
-                  className={`w-full flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3.5 px-4'} py-3 text-xs rounded-xl transition-all duration-150 font-sans tracking-wide shrink-0 ${
+                  className={`w-full min-h-[44px] flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3.5 px-4'} py-3 text-xs rounded-xl transition-all duration-150 font-sans tracking-wide shrink-0 active:scale-[0.98] ${
                     isActive
                       ? 'bg-[#0A1E45] text-blue-300 font-extrabold border border-blue-500/30 shadow-sm shadow-blue-950/50'
                       : 'text-slate-400 hover:bg-[#071530] hover:text-blue-200 font-medium'

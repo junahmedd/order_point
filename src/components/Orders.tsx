@@ -145,6 +145,18 @@ export default function Orders({ menuItems, inventoryItems, orders, onAddOrderTo
   const [cart, setCart] = useState<Record<string, { menuItem: MenuItem; quantity: number }>>({});
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
+  // Intercept Android hardware back button when mobile cart drawer is open
+  useEffect(() => {
+    const onBack = (e: Event) => {
+      if (isMobileCartOpen) {
+        e.preventDefault();
+        setIsMobileCartOpen(false);
+      }
+    };
+    window.addEventListener('orderpoint:android-back', onBack);
+    return () => window.removeEventListener('orderpoint:android-back', onBack);
+  }, [isMobileCartOpen]);
+
   // Dynamic Table Status Logic: Available (Green), Occupied (Orange)
   const dynamicTables = useMemo(() => {
     if (settings?.tables && Array.isArray(settings.tables) && settings.tables.length > 0) {
@@ -408,7 +420,7 @@ export default function Orders({ menuItems, inventoryItems, orders, onAddOrderTo
       customPadding="p-0"
       pillVariant="green"
     >
-      <div className="flex flex-col xl:flex-row gap-4 sm:gap-6 p-3 sm:p-6 items-start">
+      <div className="flex flex-col xl:flex-row gap-4 sm:gap-6 p-3 sm:p-6 pb-24 xl:pb-6 items-start">
         
         {/* LEFT COLUMN: Menu Browsing Area (70% space) */}
         <div className="flex-1 flex flex-col space-y-4">
@@ -634,7 +646,7 @@ export default function Orders({ menuItems, inventoryItems, orders, onAddOrderTo
       {/* RIGHT COLUMN (DESKTOP) & FULL SCREEN CART DRAWER (MOBILE) */}
       <div className={`
         ${isMobileCartOpen 
-          ? 'fixed inset-0 z-50 flex flex-col bg-white overflow-hidden' 
+          ? 'fixed inset-0 z-50 flex flex-col bg-white overflow-hidden pt-[env(safe-area-inset-top,0px)]' 
           : 'hidden xl:flex w-full xl:w-[360px] bg-white border border-gray-200 xl:rounded-[24px] shadow-sm p-4 sm:p-5 h-fit flex-col space-y-3.5 xl:sticky xl:top-4'
         }
       `}>
@@ -858,7 +870,7 @@ export default function Orders({ menuItems, inventoryItems, orders, onAddOrderTo
 
         {/* ON MOBILE: Docked bottom action bar with ORDER button (ZERO dead space at bottom) */}
         {isMobileCartOpen && (
-          <div className="xl:hidden shrink-0 bg-white border-t border-gray-200/90 p-3.5 pb-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+          <div className="xl:hidden shrink-0 bg-white border-t border-gray-200/90 p-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
             <button
               id="btn_send_kitchen_ticket"
               onClick={handlePlaceOrder}
@@ -885,7 +897,7 @@ export default function Orders({ menuItems, inventoryItems, orders, onAddOrderTo
 
       {/* Floating Sticky Cart Summary on Mobile (above bottom nav bar) */}
       {cartValues.itemsArray.length > 0 && !isMobileCartOpen && (
-        <div className="xl:hidden fixed bottom-16 inset-x-0 h-16 bg-black border-t border-neutral-900 text-white px-5 flex items-center justify-between z-35 shadow-lg select-none">
+        <div className="xl:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] inset-x-0 h-16 bg-black border-t border-neutral-900 text-white px-5 flex items-center justify-between z-35 shadow-lg select-none">
           <div className="flex flex-col text-left">
 
             <span className="text-sm font-black text-white leading-none">
